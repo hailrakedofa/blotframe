@@ -1,0 +1,1200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-US3WFu7nmcwTPZt06/oh+VIPvhEPd9WJHxsDJ2EfrCw='; img-src blob: data:; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Redact screenshots offline with solid masks, a precise crop and a pixel-checked PNG export.">
+<title>Blotframe · Offline screenshot redaction</title>
+<style>:root{color-scheme:light;--ink:#181a17;--muted:#62665d;--line:#dedfd9;--soft:#f1f2ed;--paper:#f7f8f4;--orange:#fb592b;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+[hidden],.symbols{display:none!important}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:9px;padding:0 13px;height:39px;font-size:14px;font-weight:600;background:transparent;cursor:pointer;white-space:nowrap;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color .12s,color .12s}
+button svg,footer svg,.checks svg{width:19px;height:19px;flex:none;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+button:disabled{cursor:default;opacity:.35}
+@media(hover:hover){button:enabled:hover{background:var(--soft)}.primary:enabled:hover{background:#363932}.textbutton:enabled:hover{background:none;text-decoration:underline}.layer:hover{background:#f6f6f2}.remove:enabled:hover{background:#ffe7df;color:#91320f}}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid #305cc5;outline-offset:2px}
+button:active:enabled{background:#e2e4db}
+.primary{background:var(--ink);color:#fff;padding:0 18px;height:44px;letter-spacing:-.15px;box-shadow:0 1px 2px #13141018}
+.primary:active:enabled{background:#41443a}
+.icon{width:38px;padding:0}
+.quiet{color:#51554d}
+.textbutton{padding:0;height:30px;color:#913412;font-size:13px}
+.row,header,footer,.bar,.statusbar,.brand{display:flex;align-items:center}
+h1,h2,h3,p,dd{margin:0}
+h1{font-size:27px;font-weight:750;line-height:1;letter-spacing:-1.55px}
+h2{font-size:21px;font-weight:660;letter-spacing:-.9px;line-height:1.18}
+p{font-size:14px;color:var(--muted)}
+.page{max-width:1570px;margin:auto;padding:0 clamp(18px,4.5vw,78px)}
+header{height:98px;justify-content:space-between;gap:8px}
+.brand{gap:11px}
+.brand svg{width:35px;height:35px}
+.tagline{font-weight:480;margin-left:9px;border-left:1px solid #d3d6ce;padding:1px 0 1px 19px;color:var(--muted);letter-spacing:-.15px}
+.topActions{gap:12px}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(295px,23vw,349px);align-items:stretch;gap:20px}
+.workspace,aside{border:1px solid #dcdfd5;background:#fff;border-radius:18px;box-shadow:0 2px 4px #24261104,0 6px 14px #24261103;overflow:hidden}
+.workspace{display:flex;flex-direction:column;min-width:0;min-height:clamp(615px,calc(100svh - 184px),950px)}
+.bar,.statusbar{padding:12px 17px;gap:13px;flex:none}
+.bar{min-height:69px;border-bottom:1px solid var(--line)}
+.tools,.history{gap:3px}
+.tools button[aria-pressed=true]{color:#fff;background:var(--ink)}
+.tools button[aria-pressed=true] svg{color:#fff}
+.tools button:not([aria-pressed=true]){color:#565b53}
+.divider{height:24px;width:1px;background:var(--line)}
+#reveal{margin-left:auto;touch-action:none;-webkit-touch-callout:none;box-shadow:inset 0 0 0 1px var(--line);font-weight:540}
+#reveal.active{color:#913412;background:#ffe8d9;box-shadow:inset 0 0 0 1px var(--orange)}
+.stage,.preview{position:relative;background-color:#ebede7;background-image:radial-gradient(circle,#cbd0c5 .85px,transparent 1px);background-size:16px 16px;background-position:2px 4px}
+.stage{flex:1;min-height:332px;isolation:isolate}
+#viewport{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;touch-action:none;user-select:none;-webkit-user-select:none}
+#viewport:focus-visible,.preview:focus-visible{outline-offset:-4px}
+#mat{min-height:100%;min-width:100%;display:flex;align-items:center;justify-content:center;width:max-content;height:max-content;cursor:grab}
+#mat.panning,#mat.panning #frame{cursor:grabbing}
+#frame{position:relative;cursor:crosshair;box-shadow:0 0 0 1px #3e42151a,0 2px 5px #453d2919,0 18px 27px -11px #463e2d45}
+#picture{width:100%;height:100%;display:block;pointer-events:none}
+#frame[data-tool=move]{cursor:default}
+#overlay{position:absolute;pointer-events:none;box-shadow:0 0 0 1.5px #fff,0 0 0 3.5px #1761dd}
+#overlay i{width:11px;height:11px;position:absolute;top:-6px;left:-6px;background:white;border:2px solid #1761dd;border-radius:2px;box-shadow:0 1px 2px #19203138}
+#overlay i:nth-child(even){left:auto;right:-6px}
+#overlay i:nth-child(n+3){top:auto;bottom:-6px}
+.notice,.toast{padding:9px 14px;font-size:13px;border-radius:8px;position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#181a17;color:#fff;z-index:2;pointer-events:none;box-shadow:0 2px 5px #0002;text-align:center}
+.notice{top:6px;background:#a42e0f;white-space:nowrap}
+.toast{position:fixed;top:auto;bottom:22px;max-width:min(540px,90vw);width:max-content;font-size:14px}
+.toast:empty{display:none}
+#empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#ffffff6b;text-align:center;padding:24px}
+.drop{position:fixed;inset:12px;background:#fffdeef0;color:var(--ink);display:grid;place-content:center;border:3px dashed #c73508;border-radius:16px;z-index:12;pointer-events:none;font-weight:600;font-size:20px}
+.statusbar{justify-content:space-between;gap:8px;min-height:58px;padding:8px 17px 8px 22px;border-top:1px solid var(--line)}
+.fileInfo{gap:16px;font-weight:620;font-size:14px}
+#fileType{display:flex;align-items:center;gap:9px}
+#fileType:before{content:"";width:8px;height:8px;background:var(--orange);border-radius:50%}
+.size,.zoom button,#count,.measure,.detail,.grid input,dt{font:13px/1.3 var(--mono);letter-spacing:-.35px;color:var(--muted);font-variant-numeric:tabular-nums}
+.zoom button{color:#34382f;font-weight:600}
+.zoom .icon{width:36px;height:36px}
+.zoom .icon svg{width:17px}
+#zoomActual{width:58px;padding:0}
+#fit{margin-left:8px;background:var(--soft)}
+aside{display:flex;flex-direction:column}
+.sideTop,.sideFoot{padding:23px}
+.sideTop{flex:1}
+.sideFoot{border-top:1px solid var(--line);padding-top:20px}
+.heading{gap:9px;margin-bottom:9px}
+#count{font-weight:600;background:#edeFE9;padding:3px 7px;min-width:24px;text-align:center;border-radius:6px;color:#474c42}
+.add{height:34px;padding:0 10px;gap:5px;margin-left:auto;border:1px solid var(--line);font-size:13px}
+.add svg{width:16px;height:16px}
+#hint{min-height:23px;line-height:1.45;letter-spacing:-.14px}
+.colors{gap:7px;padding:13px 0 15px;margin-top:9px;border-bottom:1px solid var(--line)}
+.colors>span{font-weight:590;margin-right:auto;font-size:14px}
+.colors button{border-radius:9px;width:36px;height:36px;padding:3px}
+.colors button[aria-pressed=true]{box-shadow:0 0 0 1.5px currentColor}
+.colors button span{width:100%;height:100%;border-radius:6px;display:grid;place-items:center;border:1px solid #0002}
+.colors svg{visibility:hidden;width:16px;stroke-width:2.7}
+.colors button[aria-pressed=true] svg{visibility:visible}
+#black span{color:white;background:#141513}
+#white span{background:white}
+#layers{display:flex;flex-direction:column;gap:6px;padding:12px 0 10px;max-height:clamp(208px,calc(100svh - 570px),370px);overflow-y:auto}
+@media(min-width:851px){#layers.compact{max-height:clamp(83px,calc(100svh - 695px),290px)}}
+.layer{flex:none;display:flex;align-items:center;border-radius:10px;min-width:0;padding:0 3px 0 0}
+.layer.on{background:#f0f2eb}
+.layer .select{flex:1;height:57px;justify-content:flex-start;text-align:left;gap:13px;padding:0 4px 0 9px;min-width:0;letter-spacing:-.2px;font-size:14px}
+.layer .select:hover{background:transparent}
+.layer button:focus-visible{outline-offset:-3px}
+.stamp{width:28px;height:20px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.stamp:before{content:"";display:block;width:28px;height:var(--h);background:var(--swatch);border-radius:3px;box-shadow:0 0 0 1px #14151326 inset}
+.measure{display:block;font-weight:400;line-height:1.5;font-size:12px;letter-spacing:-.14px}
+.remove{color:#60645c;width:32px;height:34px}
+.remove svg{width:17px;height:17px}
+#none{padding:5px 0 20px}
+#fields{border-top:1px solid var(--line);padding:11px 0 0}
+#fields .row,.output,.detail,.dialogHeader,.dialogFoot{justify-content:space-between}
+strong{font-size:14px;font-weight:640}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
+.grid label{background:var(--soft);padding:2px 10px;display:flex;gap:6px;align-items:center;border-radius:8px;color:var(--muted);font:13px var(--mono)}
+.grid input{color:var(--ink);outline-offset:0;border:none;background:none;display:block;min-width:0;width:100%;height:30px;border-radius:3px;appearance:textfield;-moz-appearance:textfield;text-align:right}
+.grid input::-webkit-inner-spin-button,.grid input::-webkit-outer-spin-button{-webkit-appearance:none}
+#resetCrop{margin-top:6px}
+.output{margin-bottom:15px}
+.wide{width:100%;height:49px;font-size:15px;gap:11px}
+.wide svg:last-child{margin-left:auto}
+#warning{font-size:12.5px;margin-top:12px;letter-spacing:-.05px}
+footer{justify-content:space-between;gap:10px;padding:15px 4px 24px;font-size:13px;color:var(--muted)}
+footer button{font-size:13px;font-weight:530;margin-right:-10px}
+footer svg,footer button svg{width:16px;height:16px}
+.privacy{gap:7px}
+.middle{margin:0 4px}
+dialog{padding:24px 26px;border:1px solid var(--line);border-radius:18px;box-shadow:0 30px 100px #0003;max-width:min(540px,94vw);max-height:92svh;color:var(--ink);overscroll-behavior:contain}
+dialog::backdrop{background:#11130fd1}
+dialog h2{font-size:24px}
+dialog h3{font-size:16px;margin:20px 0 10px}
+.dialogHeader{gap:20px}
+.dialogHeader .icon{background:var(--paper)}
+dialog p,.dialogFoot{margin-top:16px}
+#guide ol{padding-left:20px;font-size:14px}
+li+li{margin-top:8px}
+dl{display:grid;grid-template-columns:auto auto;gap:7px 13px;font-size:14px;margin-top:0}
+dt{color:#33362e}
+#review{max-width:min(940px,95vw);width:100%}
+.detail{margin:6px 0 10px;gap:8px}
+.preview{display:grid;grid-template-columns:minmax(0,1fr);overflow:auto;place-items:center;height:clamp(170px,49svh,700px);border-radius:8px;border:1px solid var(--line);overscroll-behavior:contain}
+#result{display:block;max-width:100%;max-height:clamp(168px,calc(49svh - 2px),698px);box-shadow:0 2px 12px #161a1026}
+.preview.actual{display:block}
+.preview.actual #result{max-width:none;max-height:none}
+.checks{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:16px}
+.checks div{font-weight:570;display:flex;align-items:center;gap:6px;font-size:14px}
+.checks svg{color:#297545;stroke-width:2.5;width:17px}
+#manual{margin-top:9px}
+#manual.caution{color:#933313;font-weight:620}
+@media(max-width:1150px){.page{padding:0 22px}header{height:82px}main{gap:14px}.sideTop,.sideFoot{padding:18px}.bar{gap:8px;padding:10px 12px}.tools button{padding:0 11px;gap:6px}.workspace{min-height:clamp(600px,calc(100svh - 158px),880px)}}
+@media(min-width:851px) and (max-height:860px){#layers.compact{max-height:clamp(88px,calc(100svh - 635px),205px)}.sideTop{padding-top:16px}.sideFoot{padding-top:14px;padding-bottom:16px}.colors{padding-top:6px;padding-bottom:11px}}
+@media(max-width:1010px){#reveal span{display:none}#reveal{width:39px}.bar .divider{margin:0 4px}.bar{gap:5px}.tools button{font-size:13px;padding:0 9px}.tagline{font-size:14px}.workspace{min-height:565px}.sideTop,.sideFoot{padding:15px}main{grid-template-columns:minmax(0,1fr) 272px}.fileInfo{gap:9px;font-size:13px}.statusbar{padding:6px 13px}.fileInfo .size{font-size:12px}}
+@media(max-width:850px){.page{padding:0 16px;max-width:760px}header{height:75px}.tagline{display:none}main{display:flex;flex-direction:column}.workspace{min-height:0}.stage{min-height:clamp(298px,58vw,475px)}.bar{min-height:60px}.bar .divider{margin:0 8px}.tools button{font-size:14px;padding:0 12px}.sideTop,.sideFoot{padding:17px 20px}aside{display:grid;grid-template-columns:1fr minmax(220px,40%);align-items:start}.sideFoot{border-top:0;border-left:1px solid var(--line)}#layers{max-height:210px}.sideTop{min-width:0}#reveal span{display:inline}#reveal{width:auto}.colors{margin-top:0;padding:8px 0 12px}#hint{min-height:0}#hintOpen{display:none}.statusbar{min-height:50px}.fileInfo{gap:15px}}
+@media(max-width:600px){
+.page{padding:0 11px}header{height:68px;padding:0 1px}.brand{gap:8px}.brand svg{width:28px;height:28px}h1{font-size:23px;letter-spacing:-1.15px}h2{font-size:19px}
+.topActions{gap:4px}.topActions .primary{height:39px;padding:0 12px;font-size:13px;gap:6px}#help{width:34px;padding:0}#help span,#reveal span,.bar .divider{display:none}
+main{gap:10px}.workspace,aside{border-radius:14px}.bar{gap:4px;padding:7px;min-height:56px;justify-content:space-between}.tools{gap:1px}.tools button{padding:0 8px;height:38px;border-radius:7px;font-size:13px;gap:4px}
+.tools svg{width:16px;height:16px}.history{gap:0}.history button,#reveal{width:32px;padding:0;height:38px}#reveal{margin-left:0}
+.stage{min-height:clamp(253px,68vw,370px)}.statusbar{min-height:49px;padding:5px 8px 5px 13px}.fileInfo{gap:2px;flex-direction:column;align-items:flex-start;font-size:12.5px}#fileType{gap:6px}#fileType:before{width:6px;height:6px}.fileInfo .size{font-size:11.5px}.zoom .icon{width:34px}#zoomActual{width:51px}
+aside{display:flex;align-items:stretch}.sideTop,.sideFoot{padding:13px 15px}.sideFoot{order:-1;border:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:auto minmax(155px,53%);align-items:center;gap:7px}
+.output{flex-direction:column;align-items:flex-start;margin:0;gap:3px}.output .size{font-size:11.5px}.wide{font-size:14px;height:42px;gap:7px;padding:0 13px}.wide svg:last-child{width:16px}
+#warning{grid-column:1/-1;font-size:12px;margin-top:0}
+.heading{margin-bottom:6px}.heading .add{height:36px}.colors{padding:8px 1px 10px}#hint{font-size:13.5px}.layer .select{height:50px}.remove{width:40px;height:40px}#layers{max-height:180px;gap:3px;padding:8px 0 0}
+#fields{margin-top:10px}.grid input{font-size:16px;height:34px}
+footer{font-size:12px;padding:8px 1px 20px;gap:2px}footer button{font-size:12px;margin:0;padding:0 3px}
+dialog{padding:17px}dialog h2{font-size:20px}.detail{font-size:12px;flex-wrap:wrap;gap:3px}.preview{height:36svh}#result{max-height:calc(36svh - 2px)}.checks{gap:5px 14px}.checks div,#manual{font-size:13px}.dialogFoot button{padding:0 11px;font-size:13px}.preview.actual #result{max-height:none}
+}
+@media(max-width:385px){.page{padding:0 7px}.tools button{padding:0 6px}.tools svg{display:none}.bar{gap:1px}.topActions .primary svg{display:none}#help{width:30px}.sideFoot,.sideTop{padding:12px}.wide{padding:0 10px}.wide svg:last-child{display:none}.statusbar{gap:2px}.fileInfo .size{font-size:11px}.dialogFoot button{padding:0 8px}.bar .tools{gap:0}.history button{width:30px}#fit{margin-left:3px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 9V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v2M3 9v10a1 1 0 0 0 1 1h15l3-9H6l-3 8"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9a3 3 0 1 1 5.1 2.5c-1.8 1.4-2.3 1.2-2.3 2.6M12 17h.01"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="m4 3 16 8-7.1 1.8L10 20Z" fill="currentColor"/></symbol>
+  <symbol id="i-mask" viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="19" height="11" rx="2" fill="currentColor"/><path d="M3 3h4m10 18h4"/></symbol>
+  <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v16h16M2 6h16v16"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 5 3 10l6 5M3 10h12a5 5 0 1 1 0 10h-3"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 5 6 5-6 5m6-5H9a5 5 0 0 0 0 10h3"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12c5-9 15-9 20 0-5 9-15 9-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 24 24"><path d="M3 3h5M3 3v5m18-5h-5m5 0v5M3 21h5m-5 0v-5m18 5h-5m5 0v-5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15m-8 5v5m4-5v5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6m0-10h.01"/></symbol>
+</svg>
+<noscript>JavaScript must be enabled to edit images. Nothing is sent online.</noscript>
+<div class="page" id="page">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 15V4h11m14 0h11v11m0 10v11H27m-14 0H2V25" fill="none" stroke="currentColor" stroke-width="4"/><path d="M5 16 35 11v13L5 29Z" fill="#fa5425"/></svg>
+      <h1>Blotframe</h1>
+      <span class="tagline">Offline screenshot redaction</span>
+    </div>
+    <div class="row topActions">
+      <button id="help" class="quiet" aria-label="Help and shortcuts" title="Help and shortcuts (?)"><svg><use href="#i-help"/></svg><span>Help</span></button>
+      <button class="primary" id="open"><svg><use href="#i-open"/></svg>Open image</button>
+      <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+    </div>
+  </header>
+  <main>
+    <section class="workspace" aria-label="Editor">
+      <div class="bar">
+        <div class="row tools" role="group" aria-label="Editing tools">
+          <button id="mask" aria-pressed="true" title="Draw solid masks (M)"><svg><use href="#i-mask"/></svg>Mask</button>
+          <button id="move" aria-pressed="false" title="Select, move and resize masks (V)"><svg><use href="#i-move"/></svg>Move</button>
+          <button id="crop" aria-pressed="false" title="Set the crop (C)"><svg><use href="#i-crop"/></svg>Crop</button>
+        </div>
+        <span class="divider"></span>
+        <div class="row history">
+          <button id="undo" class="icon" disabled title="Undo (Ctrl Z)" aria-label="Undo"><svg><use href="#i-undo"/></svg></button>
+          <button id="redo" class="icon" disabled title="Redo (Ctrl Shift Z)" aria-label="Redo"><svg><use href="#i-redo"/></svg></button>
+        </div>
+        <button id="reveal" class="quiet" title="Show uncovered pixels while pressed (hold B)" aria-label="Hold to reveal uncovered pixels"><svg><use href="#i-eye"/></svg><span>Hold to reveal</span></button>
+      </div>
+      <div class="stage" id="stage">
+        <div id="viewport" tabindex="0" aria-label="Image workspace. Use Add mask or drag to cover. Scroll to pan when zoomed.">
+          <div id="mat"><div id="frame">
+            <canvas id="picture" aria-label="Sample ticket"></canvas>
+            <div id="overlay" hidden><i></i><i></i><i></i><i></i></div>
+          </div></div>
+        </div>
+        <div class="notice" id="revealed" hidden>Original pixels visible</div>
+        <div id="empty" hidden>
+          <h2>Drop a screenshot here</h2><p>Paste an image or open a PNG, JPEG or WebP.</p>
+          <button class="primary" id="choose">Open image</button><button class="quiet" id="try">Try the sample</button>
+        </div>
+      </div>
+      <div class="statusbar">
+        <div class="row fileInfo"><span id="fileType">Sample ticket</span><span class="size" id="size"></span></div>
+        <div class="row zoom">
+          <button class="icon" id="zoomOut" aria-label="Zoom out" title="Zoom out (-)"><svg><use href="#i-minus"/></svg></button>
+          <button id="zoomActual" title="Actual pixels (1)" aria-label="Zoom to actual pixels">100%</button>
+          <button class="icon" id="zoomIn" aria-label="Zoom in" title="Zoom in (+)"><svg><use href="#i-plus"/></svg></button>
+          <button id="fit" class="icon" title="Fit (0)" aria-label="Fit image"><svg><use href="#i-cross"/></svg></button>
+        </div>
+      </div>
+    </section>
+    <aside aria-label="Redaction settings">
+      <div class="sideTop">
+        <div class="heading row"><h2>Masks</h2><span id="count"></span><button class="add" id="add" aria-label="Add mask" title="Add mask at the center (A)"><svg><use href="#i-plus"/></svg>Add</button></div>
+        <p id="hint">Drag over anything you want to hide.</p>
+        <div class="row colors" role="group" aria-label="Mask color">
+          <span id="colorLabel">New mask</span>
+          <button id="black" title="Dark ink" aria-label="Dark ink" aria-pressed="true"><span><svg><use href="#i-check"/></svg></span></button>
+          <button id="white" title="White ink" aria-label="White ink" aria-pressed="false"><span><svg><use href="#i-check"/></svg></span></button>
+        </div>
+        <div id="layers" role="group" aria-label="Masks in drawing order"></div>
+        <p id="none" hidden>No masks yet. Add one or crop the image.</p>
+        <div id="fields" hidden>
+          <div class="row"><strong id="editing">Position</strong><button id="done" class="textbutton">Done</button></div>
+          <div class="grid">
+            <label>X<input id="x" type="number" inputmode="numeric" min="0" step="1" aria-label="Left pixel"></label>
+            <label>Y<input id="y" type="number" inputmode="numeric" min="0" step="1" aria-label="Top pixel"></label>
+            <label>W<input id="w" type="number" inputmode="numeric" min="1" step="1" aria-label="Width in pixels"></label>
+            <label>H<input id="h" type="number" inputmode="numeric" min="1" step="1" aria-label="Height in pixels"></label>
+          </div>
+        </div>
+        <button class="textbutton" id="resetCrop" hidden>Reset crop</button>
+      </div>
+      <div class="sideFoot">
+        <div class="row output"><strong>Output</strong><span class="size" id="outSize"></span></div>
+        <button class="primary wide" id="export"><svg><use href="#i-save"/></svg>Review PNG<svg><use href="#i-arrow"/></svg></button>
+        <p id="warning">Check all sensitive areas before saving.</p>
+      </div>
+    </aside>
+  </main>
+  <footer>
+    <span class="row privacy"><svg><use href="#i-lock"/></svg>On this device only</span>
+    <span id="hintOpen">Drop or paste an image <span class="middle">·</span> PNG, JPEG, WebP</span>
+    <button id="clear" class="quiet"><svg><use href="#i-trash"/></svg>Clear image</button>
+  </footer>
+</div>
+<div class="drop" id="drop" hidden>Drop one image to open</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<dialog id="review" aria-labelledby="reviewTitle">
+  <div class="dialogHeader row">
+    <h2 id="reviewTitle">Review your PNG</h2>
+    <button class="icon close" aria-label="Close review" autofocus><svg><use href="#i-close"/></svg></button>
+  </div>
+  <div class="row detail"><span id="fileStats"></span><button id="actual" class="textbutton">Actual pixels</button></div>
+  <div class="preview" tabindex="0" aria-label="Preview of the encoded PNG"><img id="result" alt="Encoded PNG preview"></div>
+  <div class="checks">
+    <div><svg><use href="#i-check"/></svg><span id="coverage"></span></div>
+    <div><svg><use href="#i-check"/></svg>All pixels opaque</div>
+    <div><svg><use href="#i-check"/></svg>No metadata chunks</div>
+  </div>
+  <p id="manual">Check the image yourself. Blotframe verifies the masks, not what you forgot to cover.</p>
+  <div class="row dialogFoot"><button class="quiet close">Back to editing</button><button id="save" class="primary"><svg><use href="#i-save"/></svg>Save PNG</button></div>
+</dialog>
+<dialog id="guide" aria-labelledby="guideTitle">
+  <div class="dialogHeader row"><h2 id="guideTitle">How to redact</h2><button class="icon close" aria-label="Close help" autofocus><svg><use href="#i-close"/></svg></button></div>
+  <ol>
+    <li><strong>Open, paste or drop one image.</strong> Use a still PNG, JPEG or WebP up to 24 MiB, 12 megapixels and 8,192 px on either side. Transparency becomes white.</li>
+    <li><strong>Drag a mask</strong> past the edges of private details. Or click Add and type pixel coordinates. Move selects and resizes masks. Later masks sit on top.</li>
+    <li><strong>Crop</strong> by dragging a new frame or moving its corner handles. Done returns to editing. Reset crop restores hidden areas, including any masks outside the crop.</li>
+    <li><strong>Review the PNG.</strong> Check small text, codes, reflections and context at actual size. Download only the new PNG, never the original or a capture of the editor.</li>
+  </ol>
+  <p>All editing is local. No automatic detection. The original stays available to this page until cleared or closed. Clear does not erase your file, clipboard or browser history.</p>
+  <h3>Shortcuts</h3>
+  <dl>
+    <dt>M / V / C</dt><dd>Mask / Move / Crop</dd>
+    <dt>A / Delete</dt><dd>Add / remove selected mask</dd>
+    <dt>Arrows</dt><dd>Move; Alt to resize, Shift for 10 px</dd>
+    <dt>+ / − / 0 / 1</dt><dd>Zoom / fit / actual pixels</dd>
+    <dt>Hold B</dt><dd>Reveal unmasked pixels</dd>
+    <dt>Ctrl / ⌘ Z</dt><dd>Undo; add Shift to redo</dd>
+    <dt>Esc / ?</dt><dd>Cancel drag or selection / help</dd>
+  </dl>
+  <p>Zoom in for fine edits. Pan using scrollbars, a trackpad or by dragging outside the image. On touch, use Move and drag an empty area to pan.</p>
+</dialog>
+<dialog id="discard" aria-labelledby="discardTitle">
+  <div class="dialogHeader"><h2 id="discardTitle">Replace this image?</h2></div>
+  <p>The current image, its masks and undo history will leave this editor. Your original file will not change.</p>
+  <div class="row dialogFoot"><button class="quiet close" autofocus>Cancel</button><button id="confirm" class="primary">Replace image</button></div>
+</dialog>
+<script>'use strict';
+
+// Coordinates are integer source pixels. Rectangles are half-open, never CSS units.
+const Blot = (() => {
+  const MAX_BYTES = 24 * 1024 * 1024, MAX_PIXELS = 12000000, MAX_EDGE = 8192, MAX_MASKS = 100;
+  const colors = { black: '#141513', white: '#ffffff' };
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+  const box = (w, h, x = 0, y = 0) => ({ x, y, w, h });
+  const right = r => r.x + r.w;
+  const bottom = r => r.y + r.h;
+  const same = (a, b) => ['x', 'y', 'w', 'h'].every(k => a[k] === b[k]);
+  const contains = (r, p) => p.x >= r.x && p.x < right(r) && p.y >= r.y && p.y < bottom(r);
+  function intersect(a, b) {
+    const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y);
+    const w = Math.min(right(a), right(b)) - x, h = Math.min(bottom(a), bottom(b)) - y;
+    return w > 0 && h > 0 ? box(w, h, x, y) : null;
+  }
+  function fromPoints(a, b, bounds) {
+    const x = Math.floor(Math.min(a.x, b.x)), y = Math.floor(Math.min(a.y, b.y));
+    return intersect(box(Math.ceil(Math.max(a.x, b.x)) - x, Math.ceil(Math.max(a.y, b.y)) - y, x, y), bounds);
+  }
+  function fit(r, bounds) {
+    const w = clamp(Math.round(r.w), 1, bounds.w), h = clamp(Math.round(r.h), 1, bounds.h);
+    return box(w, h, clamp(Math.round(r.x), bounds.x, right(bounds) - w),
+      clamp(Math.round(r.y), bounds.y, bottom(bounds) - h));
+  }
+  function projected(masks, crop) {
+    return masks.flatMap(m => {
+      const part = intersect(m, crop);
+      return part ? [{ ...m, ...part, x: part.x - crop.x, y: part.y - crop.y }] : [];
+    });
+  }
+  function validSize(w, h) {
+    if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 ||
+        w > MAX_EDGE || h > MAX_EDGE || w * h > MAX_PIXELS) {
+      throw new Error('Use an image up to 12 megapixels and 8,192 px per side.');
+    }
+  }
+  const sig = [137, 80, 78, 71, 13, 10, 26, 10];
+  const pngSignature = a => sig.every((b, i) => a[i] === b);
+  const tag = (a, offset) => String.fromCharCode(...a.subarray(offset, offset + 4));
+  const data = a => new DataView(a.buffer, a.byteOffset, a.byteLength);
+  const bad = () => { throw new Error('This image looks incomplete or damaged. Try another file.'); };
+  const animated = () => { throw new Error('Use a still image. Animated files are not supported.'); };
+
+  // Reject SVG, animated containers and obviously oversized dimensions BEFORE decode.
+  // A browser image decoder still makes the final decision on malformed files.
+  function inspect(a) {
+    if (a.length > MAX_BYTES) throw new Error('Choose an image smaller than 24 MiB.');
+    const d = data(a);
+    const ok = (type, w, h) => { validSize(w, h); return { type, w, h }; };
+    if (pngSignature(a)) {
+      if (a.length < 45 || d.getUint32(8) !== 13 || tag(a, 12) !== 'IHDR') bad();
+      const info = ok('image/png', d.getUint32(16), d.getUint32(20));
+      let i = 8, pixels = false;
+      while (i + 12 <= a.length) {
+        const t = tag(a, i + 4), n = d.getUint32(i);
+        if (i + n + 12 > a.length) bad();
+        if (t === 'acTL' || t === 'fcTL' || t === 'fdAT') animated();
+        if (t === 'IDAT') pixels = true;
+        if (t === 'IEND' && pixels && n === 0) return info;
+        i += n + 12;
+      }
+      bad();
+    }
+    if (a[0] === 255 && a[1] === 216) {
+      let i = 2;
+      while (i + 3 <= a.length) {
+        if (a[i] !== 255) bad();
+        while (a[i] === 255) i++;
+        const m = a[i++];
+        if (m === 0xda || m === 0xd9 || i + 2 > a.length) bad();
+        const n = d.getUint16(i);
+        if (n < 2 || i + n > a.length) bad();
+        if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) {
+          if (n < 8) bad();
+          return ok('image/jpeg', d.getUint16(i + 5), d.getUint16(i + 3));
+        }
+        i += n;
+      }
+      bad();
+    }
+    if (tag(a, 0) === 'RIFF' && tag(a, 8) === 'WEBP') {
+      const size = d.getUint32(4, true) + 8;
+      if (size > a.length) bad();
+      let result;
+      for (let i = 12; i + 8 <= size;) {
+        const t = tag(a, i), n = d.getUint32(i + 4, true), p = i + 8;
+        if (p + n > size) bad();
+        if (t === 'ANIM' || t === 'ANMF') animated();
+        if (t === 'VP8X') {
+          if (n < 10) bad();
+          if (a[p] & 2) animated();
+          const u24 = j => a[j] | (a[j + 1] << 8) | (a[j + 2] << 16);
+          validSize(1 + u24(p + 4), 1 + u24(p + 7));
+        }
+        if (t === 'VP8 ' && n >= 10) result = ok('image/webp',
+          d.getUint16(p + 6, true) & 16383, d.getUint16(p + 8, true) & 16383);
+        if (t === 'VP8L' && n >= 5) {
+          const wh = d.getUint32(p + 1, true);
+          result = ok('image/webp', 1 + (wh & 16383), 1 + ((wh >>> 14) & 16383));
+        }
+        i = p + n + (n & 1);
+      }
+      if (result) return result;
+      bad();
+    }
+    throw new Error('Choose a still PNG, JPEG or WebP image. Other formats are not supported.');
+  }
+
+  // This parser only sees fresh PNG output from the browser, never input file bytes.
+  const table = Uint32Array.from({ length: 256 }, (_, i) => {
+    for (let k = 0; k < 8; k++) i = i & 1 ? 0xedb88320 ^ (i >>> 1) : i >>> 1;
+    return i >>> 0;
+  });
+  function crc32(a) {
+    let c = 0xffffffff;
+    for (const b of a) c = table[(c ^ b) & 255] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  function cleanPNG(a, w, h) {
+    const fail = () => { throw new Error('PNG structure check failed. No file was saved.'); };
+    if (!pngSignature(a)) fail();
+    const d = data(a), parts = [a.subarray(0, 8)];
+    let i = 8, pixels = false, ended = false;
+    while (i + 12 <= a.length) {
+      const n = d.getUint32(i), t = tag(a, i + 4), j = i + 12 + n;
+      if (j > a.length || crc32(a.subarray(i + 4, j - 4)) !== d.getUint32(j - 4)) fail();
+      if (i === 8 && t !== 'IHDR') fail();
+      if (t === 'IHDR') {
+        if (i !== 8 || n !== 13 || d.getUint32(i + 8) !== w || d.getUint32(i + 12) !== h ||
+            a[i + 16] !== 8 || ![2, 6].includes(a[i + 17])) fail();
+      } else if (t === 'IDAT') pixels = true;
+      else if (t === 'IEND') {
+        if (n || !pixels || j !== a.length) fail();
+        ended = true;
+      } else if (!(a[i + 4] & 32)) fail();
+      if (['IHDR', 'IDAT', 'IEND'].includes(t)) parts.push(a.subarray(i, j));
+      i = j;
+    }
+    if (!ended) fail();
+    return parts;
+  }
+
+  // Independent row check on decoded export: all alpha is opaque; last mask wins.
+  // Count the union once, even for overlapping masks in different colors.
+  function verifyRows(rgba, width, offsetY, masks) {
+    const row = new Uint8Array(width);
+    let covered = 0;
+    for (let i = 0, y = offsetY; i < rgba.length; y++) {
+      row.fill(0);
+      for (const m of masks) {
+        if (y >= m.y && y < bottom(m)) row.fill(m.ink === 'white' ? 2 : 1, m.x, right(m));
+      }
+      for (let x = 0; x < width; x++, i += 4) {
+        if (rgba[i + 3] !== 255) throw new Error('A transparent pixel failed the check. No file was saved.');
+        const kind = row[x];
+        if (!kind) continue;
+        covered++;
+        if (rgba[i] !== (kind === 2 ? 255 : 20) || rgba[i + 1] !== (kind === 2 ? 255 : 21) ||
+            rgba[i + 2] !== (kind === 2 ? 255 : 19)) {
+          throw new Error('A covered pixel failed the check. No file was saved.');
+        }
+      }
+    }
+    return covered;
+  }
+
+  return { box, clamp, right, bottom, same, contains, intersect, fromPoints, fit, projected, validSize,
+    inspect, cleanPNG, crc32, verifyRows, colors, MAX_BYTES, MAX_MASKS };
+})();
+if (typeof module !== 'undefined') module.exports = Blot;
+
+// An original, deliberately fictional ticket. The bar pattern encodes no data.
+function ticket(canvas) {
+  canvas.width = 1440; canvas.height = 900;
+  const c = canvas.getContext('2d', { alpha: false });
+  const ink = '#151614', cream = '#fff4d9', orange = '#ff6127', lemon = '#fff07a';
+  const rect = (x, y, w, h, color) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
+  function text(str, x, y, size, weight = 700, color = ink, mono = false, tracking = 0, max = 1400) {
+    c.fillStyle = color;
+    c.font = weight + ' ' + size + 'px ' + (mono ? '"Courier New",monospace' : 'Arial,sans-serif');
+    if ('letterSpacing' in c) c.letterSpacing = tracking + 'px';
+    c.fillText(str, x, y, max);
+  }
+  function shape(color, path) { c.fillStyle = color; c.fill(new Path2D(path)); }
+  function sparkle(x, y, r, color) {
+    c.save(); c.translate(x, y); c.scale(r / 100, r / 100);
+    shape(color, 'M0 -100 Q7 -6 85 0 Q6 6 0 100 Q-7 6 -85 0 Q-6 -6 0 -100Z'); c.restore();
+  }
+  let seed = 36;
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  rect(0, 0, 1440, 900, cream);
+  c.save(); c.beginPath(); c.rect(0, 0, 888, 900); c.clip();
+  const sky = c.createLinearGradient(0, 30, 0, 680);
+  sky.addColorStop(0, '#ff772e'); sky.addColorStop(.55, '#ff5624'); sky.addColorStop(1, '#ffb451');
+  rect(0, 0, 888, 900, sky);
+
+  // Lettering is scaled into a fixed box to keep the ticket usable across system fonts.
+  function title(s, x, y, width, capHeight) {
+    c.save(); c.font = '900 200px Arial, sans-serif';
+    if ('letterSpacing' in c) c.letterSpacing = '-13px';
+    const m = c.measureText(s);
+    c.translate(x, y);
+    c.scale(width / m.width, capHeight / (m.actualBoundingBoxAscent || 138));
+    c.fillStyle = c.strokeStyle = ink; c.lineWidth = 5; c.lineJoin = 'round';
+    c.strokeText(s, 0, 0); c.fillText(s, 0, 0); c.restore();
+  }
+  // Dusk sun, engraved ridges and an S-curve to the horizon.
+  c.save(); c.beginPath(); c.arc(667, 449, 174, 0, Math.PI * 2); c.clip();
+  rect(470, 240, 380, 192, lemon);
+  for (let i = 0; i < 15; i++) rect(476, 431 + i * 14, 380, 13 - i * .65, lemon);
+  c.restore();
+  text('AN OPEN-AIR WEEKENDER', 46, 72, 27, 700, ink, true, 1.3, 510);
+  for (let i = 0; i < 5; i++) {
+    c.save(); c.translate(747 + 20 * i, 57); c.rotate(.44); rect(-6, -17, 12, 34, ink); c.restore();
+  }
+  title('Sunset', 35, 225, 627, 126);
+  title('Relay', 35, 367, 471, 126);
+  sparkle(738, 191, 48, cream); sparkle(809, 226, 18, cream); sparkle(559, 310, 22, cream);
+  sparkle(456, 452, 20, cream); sparkle(394, 482, 9, cream);
+  function ridge(points, color, noise) {
+    c.fillStyle = color; c.beginPath(); c.moveTo(points[0], 900);
+    for (let i = 0; i < points.length - 2; i += 2) {
+      const [x, y, x2, y2] = points.slice(i, i + 4);
+      for (let dx = 0; dx < x2 - x; dx += 2) {
+        c.lineTo(x + dx, y + (y2 - y) * dx / (x2 - x) + (rand() - .5) * noise);
+      }
+    }
+    c.lineTo(888, 900); c.closePath(); c.fill();
+  }
+  ridge([0,420,122,464,229,448,373,533,458,546,521,520,567,537,654,503,714,517,888,435], '#f33f22', 8);
+  ridge([0,434,103,476,199,488,278,539,359,549,434,591,583,583,690,541,765,542,888,472], '#842a26', 8);
+  ridge([0,482,112,525,201,570,275,575,455,623,572,618,708,588,813,545,888,551], '#3b2121', 6);
+  ridge([0,556,137,598,299,610,451,663,532,640,639,647,781,598,888,609], ink, 6);
+  shape(orange, 'M550 581 C865 600 365 641 590 672 C851 707 838 793 719 900 L345 900 C665 765 726 735 531 689 C321 638 844 603 550 581Z');
+  shape(lemon, 'M569 583 C844 606 361 640 551 681 C748 723 810 766 585 900 L546 900 C812 759 728 728 547 685 C350 638 850 604 569 583Z');
+  text('18 JUL', 45, 789, 70, 900, cream, false, -3);
+  text('WEST RIDGE  /  17:30', 48, 842, 27, 700, cream, true, 1.3, 408);
+  // Print grain.
+  const pixels = c.getImageData(0, 0, 888, 900);
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    const v = (rand() - .5) * 13;
+    for (let j = 0; j < 3; j++) pixels.data[i + j] += v;
+  }
+  c.putImageData(pixels, 0, 0); c.restore();
+
+  for (let i = 15; i < 900; i += 23) rect(900, i, 3, 10, '#9f987e');
+  text('ADMIT ONE', 959, 96, 45, 800, ink, false, -1.6, 331);
+  sparkle(1346, 80, 37, orange);
+  rect(959, 137, 420, 4, ink);
+  const tag = (label, y) => text(label, 960, y, 26, 700, '#655d4a', true, 1);
+  tag('GUEST', 217);
+  text('Rowan Lee', 961, 278, 45, 700, ink, false, -1, 350);
+  tag('EMAIL', 368);
+  text('rowan@example.com', 961, 424, 38, 600, ink, false, -.5, 405);
+  rect(959, 486, 420, 2, '#b4aa8f');
+  tag('GATE', 552);
+  text('SECTION', 1169, 552, 26, 700, '#655d4a', true, 1);
+  text('04', 959, 622, 56, 800, ink, false, -2);
+  text('Lawn', 1169, 622, 56, 800, ink, false, -2);
+  rect(959, 665, 420, 2, '#b4aa8f');
+  for (let x = 967; x < 1367;) {
+    const w = 2 + Math.floor(rand() * 5) * 2;
+    rect(x, 723, w, 77, ink);
+    x += w + 2 + Math.floor(rand() * 3) * 2;
+  }
+  text('SR-04-93276-EXAMPLE', 978, 839, 27, 700, ink, true, 3, 384);
+  return [
+    { id: 1, label: 'Guest name', x: 953, y: 230, w: 273, h: 64, ink: 'black' },
+    { id: 2, label: 'Email address', x: 953, y: 381, w: 432, h: 62, ink: 'black' },
+    { id: 3, label: 'Ticket code', x: 953, y: 711, w: 432, h: 143, ink: 'black' }
+  ];
+}
+
+'use strict';
+(() => {
+  const B = Blot, $ = id => document.getElementById(id);
+  const picture = $('picture'), frame = $('frame'), viewport = $('viewport'), mat = $('mat');
+  const displaySurface = document.createElement('canvas');
+  let imageDrawQueued = false;
+  const coords = ['x', 'y', 'w', 'h'];
+  const fmt = number => number.toLocaleString('en-US');
+  const size = r => r.w + ' × ' + r.h;
+  const copy = item => JSON.parse(JSON.stringify(item));
+  const tools = ['mask', 'move', 'crop'];
+  const actionKeys = ['open', 'mask', 'move', 'crop', 'add', 'export', 'undo', 'redo', 'done', 'resetCrop'];
+  let source = null, bounds, edit, demo = false, selected = null, kind, nextId;
+  let past = [], future = [], mode = 'mask', ink = 'black', drag = null;
+  let zoom = 1, fitZoom = 1, fitted = true, showing = false, holdKey = false;
+  let toastTimer, previewUrl, busy = false;
+  const view = () => mode === 'crop' ? bounds : edit.crop;
+  const target = () => mode === 'crop' ? edit.crop : edit.masks.find(m => m.id === selected);
+  const title = m => m.label || 'Mask ' + String(m.id).padStart(2, '0');
+  const modalOpen = () => !!document.querySelector('dialog[open]');
+  const active = () => !!source && !busy && !modalOpen();
+
+  function note(message) {
+    clearTimeout(toastTimer);
+    $('toast').textContent = message;
+    if (message) toastTimer = setTimeout(() => { $('toast').textContent = ''; }, 4400);
+  }
+  function setBusy(value) {
+    busy = value;
+    $('page').inert = value;
+    $('page').setAttribute('aria-busy', String(value));
+  }
+  function ask(clear) {
+    const d = $('discard');
+    $('discardTitle').textContent = clear ? 'Clear this image?' : 'Replace this image?';
+    $('confirm').textContent = clear ? 'Clear image' : 'Replace image';
+    d.returnValue = '';
+    return new Promise(resolve => {
+      d.addEventListener('close', () => resolve(d.returnValue === 'yes'), { once: true });
+      d.showModal();
+    });
+  }
+  for (const b of document.querySelectorAll('.close')) b.onclick = () => b.closest('dialog').close();
+  $('confirm').onclick = () => $('discard').close('yes');
+  $('help').onclick = () => { stopReveal(); $('guide').showModal(); };
+  $('open').onclick = $('choose').onclick = () => { stopReveal(); $('file').click(); };
+  $('file').onchange = e => { openFiles(e.target.files); e.target.value = ''; };
+  $('try').onclick = startSample;
+  $('clear').onclick = async () => {
+    if (!active() || drag) return;
+    stopReveal();
+    if (await ask(true)) {
+      reset(null);
+      $('choose').focus();
+    }
+  };
+
+  // No filename, clipboard text, file URL or image data is stored across sessions.
+  function surface(w, h) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; return c;
+  }
+  function release(c) {
+    if (c) { c.width = 0; c.height = 0; }
+  }
+  async function decode(blob) {
+    if (typeof createImageBitmap === 'function') return createImageBitmap(blob);
+    const img = new Image();
+    const url = URL.createObjectURL(blob);
+    try { img.src = url; await img.decode(); return img; }
+    finally { URL.revokeObjectURL(url); }
+  }
+  async function openFiles(files) {
+    if (busy || drag || modalOpen() || !files?.length) return;
+    if (files.length !== 1) { note('Open one still image at a time.'); return; }
+    stopReveal();
+    const file = files[0];
+    let decoded, next;
+    try {
+      if (file.size > B.MAX_BYTES) throw new Error('Choose an image up to 24 MiB.');
+      setBusy(true); note('Reading image locally…');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const info = B.inspect(bytes);
+      decoded = await decode(new Blob([bytes], { type: info.type }));
+      const { width: w, height: h } = decoded;
+      B.validSize(w, h);
+      if (!((info.w === w && info.h === h) || (info.h === w && info.w === h))) {
+        throw new Error('The decoded dimensions do not match. Try a different image.');
+      }
+      next = surface(w, h);
+      const c = next.getContext('2d', { alpha: false });
+      c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.drawImage(decoded, 0, 0);
+      note('');
+      if (source && (!demo || past.length || future.length) && !await ask(false)) return;
+      reset(next, info.type.split('/')[1].toUpperCase()); next = null;
+      note('Image opened. Drag a box over each detail to hide.');
+    } catch (error) {
+      note(error.constructor === Error ? error.message : 'Unable to read this image. Try a different file.');
+    } finally {
+      decoded?.close?.(); release(next); setBusy(false);
+    }
+  }
+  const isFile = e => Array.from(e.dataTransfer?.types || []).includes('Files');
+  document.addEventListener('dragover', e => {
+    e.preventDefault();
+    if (isFile(e) && !modalOpen() && !busy) { e.dataTransfer.dropEffect = 'copy'; $('drop').hidden = false; }
+  });
+  document.addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').hidden = true; });
+  document.addEventListener('drop', e => { e.preventDefault(); $('drop').hidden = true; openFiles(e.dataTransfer?.files); });
+  document.addEventListener('paste', e => {
+    if (e.clipboardData?.files.length) { e.preventDefault(); openFiles(e.clipboardData.files); }
+  });
+  function startSample() {
+    const c = surface(1, 1);
+    reset(c, 'Sample ticket', ticket(c));
+  }
+  function reset(next, name = '', masks = []) {
+    note(''); stopReveal(); release(source); release(picture); release(displaySurface);
+    source = next; kind = name; demo = name === 'Sample ticket';
+    bounds = source ? B.box(source.width, source.height) : B.box(1, 1);
+    edit = { crop: { ...bounds }, masks };
+    past = []; future = []; selected = null; nextId = masks.length + 1;
+    mode = 'mask'; ink = 'black'; fitted = true;
+    $('empty').hidden = !!source; viewport.hidden = !source;
+    picture.setAttribute('aria-label', demo ? name : 'Your image');
+    render();
+  }
+
+  function checkpoint(before) {
+    if (JSON.stringify(before) === JSON.stringify(edit)) return;
+    past.push(before);
+    if (past.length > 80) past.shift();
+    future.length = 0;
+  }
+  function change(fn) {
+    if (!active() || drag) return;
+    stopReveal();
+    const before = copy(edit); fn(); checkpoint(before); render();
+  }
+  function history(back) {
+    if (!active() || drag) return;
+    const from = back ? past : future, to = back ? future : past;
+    if (!from.length) return;
+    stopReveal(); to.push(edit);
+    const prev = from.pop();
+    if (!B.same(prev.crop, edit.crop) || mode === 'crop') fitted = true;
+    edit = prev; mode = 'mask'; selected = null; render();
+  }
+  $('undo').onclick = () => history(true);
+  $('redo').onclick = () => history(false);
+
+  // The working image is never used for export: it may include outlines or a reveal.
+  function paintCanvas(ctx, region, masks) {
+    ctx.drawImage(source, region.x, region.y, region.w, region.h, 0, 0, region.w, region.h);
+    for (const m of masks) {
+      ctx.fillStyle = B.colors[m.ink];
+      ctx.fillRect(m.x, m.y, m.w, m.h);
+    }
+  }
+  function draw() {
+    if (!source) return;
+    const r = view();
+    if (displaySurface.width !== r.w || displaySurface.height !== r.h) {
+      displaySurface.width = r.w; displaySurface.height = r.h;
+    }
+    const ctx = displaySurface.getContext('2d', { alpha: false });
+    paintCanvas(ctx, r, showing ? [] : B.projected(edit.masks, r));
+    if (mode === 'crop') {
+      const a = edit.crop;
+      ctx.fillStyle = 'rgba(14,16,12,.64)';
+      ctx.fillRect(0, 0, r.w, a.y);
+      ctx.fillRect(0, B.bottom(a), r.w, r.h - B.bottom(a));
+      ctx.fillRect(0, a.y, a.x, a.h);
+      ctx.fillRect(B.right(a), a.y, r.w - B.right(a), a.h);
+    }
+    // Resample the already flattened frame, not the original under a fractional CSS box.
+    // This keeps fine text legible when a wide screenshot fits on a phone.
+    const ratio = Math.min(1, zoom * window.devicePixelRatio);
+    const w = Math.max(1, Math.round(r.w * ratio)), h = Math.max(1, Math.round(r.h * ratio));
+    if (picture.width !== w || picture.height !== h) { picture.width = w; picture.height = h; }
+    const screen = picture.getContext('2d', { alpha: false });
+    screen.imageSmoothingQuality = 'high';
+    screen.drawImage(displaySurface, 0, 0, w, h);
+    const selectedBox = target();
+    const outline = !showing && selectedBox && B.intersect(selectedBox, r);
+    $('overlay').hidden = !outline;
+    if (outline) Object.assign($('overlay').style, {
+      left: (outline.x - r.x) / r.w * 100 + '%', top: (outline.y - r.y) / r.h * 100 + '%',
+      width: outline.w / r.w * 100 + '%', height: outline.h / r.h * 100 + '%'
+    });
+  }
+  function center() {
+    const b = frame.getBoundingClientRect(), v = viewport.getBoundingClientRect();
+    return { x: (v.left + viewport.clientWidth / 2 - b.left) / b.width,
+      y: (v.top + viewport.clientHeight / 2 - b.top) / b.height };
+  }
+  function layout(focus = null) {
+    if (!source) return;
+    const previousZoom = zoom;
+    const v = view(), w = viewport.offsetWidth, h = viewport.offsetHeight;
+    if (!w || !h) return;
+    const pad = Math.min(w * .057, h * .089, 58);
+    fitZoom = Math.min((w - pad * 2) / v.w, (h - pad * 2) / v.h, 16);
+    const max = Math.min(32, 65000 / Math.max(v.w, v.h));
+    zoom = fitted ? fitZoom : B.clamp(zoom, Math.min(fitZoom, 1), max);
+    if (Math.abs(zoom - fitZoom) < .00001) fitted = true;
+    frame.style.width = Math.max(1, zoom * v.w) + 'px';
+    frame.style.height = Math.max(1, zoom * v.h) + 'px';
+    mat.style.padding = Math.max(4, pad - 1) + 'px';
+    if (focus) {
+      const p = frame.getBoundingClientRect(), vbox = viewport.getBoundingClientRect();
+      viewport.scrollLeft += p.left - vbox.left + p.width * focus.x - viewport.clientWidth / 2;
+      viewport.scrollTop += p.top - vbox.top + p.height * focus.y - viewport.clientHeight / 2;
+    }
+    if (zoom !== previousZoom && !imageDrawQueued) {
+      imageDrawQueued = true;
+      requestAnimationFrame(() => { imageDrawQueued = false; draw(); });
+    }
+    $('zoomActual').textContent = Math.round(zoom * 100) + '%';
+    $('zoomActual').setAttribute('aria-label', $('zoomActual').textContent + ' · Zoom to actual pixels');
+    $('zoomOut').disabled = zoom <= Math.min(fitZoom, 1) + .00001;
+    $('zoomIn').disabled = zoom >= max - .00001;
+    $('fit').setAttribute('aria-pressed', String(fitted));
+  }
+  function scale(value) {
+    if (!active() || drag) return;
+    const focus = center(); fitted = value === 0; zoom = value; layout(focus); draw();
+  }
+  $('zoomOut').onclick = () => scale(zoom / 1.42);
+  $('zoomIn').onclick = () => scale(zoom * 1.42);
+  $('fit').onclick = () => scale(0);
+  $('zoomActual').onclick = () => scale(1);
+  new ResizeObserver(() => layout()).observe(viewport);
+  const ic = name => '<svg aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+  function layers() {
+    const list = $('layers');
+    const previous = list.contains(document.activeElement) && document.activeElement.id;
+    const scroll = list.scrollTop;
+    list.replaceChildren();
+    for (const m of edit.masks) {
+      const row = document.createElement('div');
+      row.className = 'layer' + (selected === m.id ? ' on' : '');
+      const visible = B.intersect(m, edit.crop);
+      const label = title(m);
+      const smaller = visible && !B.same(visible, m);
+      const details = !visible ? 'Outside crop' : size(visible) + (smaller ? ' · clipped' : ' px');
+      // All titles are generated locally; the file name is intentionally never used.
+      const pick = document.createElement('button');
+      pick.id = 'select' + m.id;
+      pick.className = 'select'; pick.setAttribute('aria-pressed', String(selected === m.id));
+      pick.innerHTML = '<span class="stamp"></span><span>' + label + '<span class="measure">' + details + '</span></span>';
+      pick.style.setProperty('--h', B.clamp(28 * m.h / m.w, 7, 20) + 'px');
+      pick.style.setProperty('--swatch', B.colors[m.ink]);
+      pick.onclick = () => {
+        if (!visible) { note('This mask is outside the crop. Reset crop to edit it.'); return; }
+        setMode('move', m.id);
+        const v = view();
+        layout({ x: (visible.x + visible.w / 2 - v.x) / v.w, y: (visible.y + visible.h / 2 - v.y) / v.h });
+      };
+      const remove = document.createElement('button');
+      remove.id = 'delete' + m.id; remove.className = 'icon remove'; remove.innerHTML = ic('close');
+      remove.setAttribute('aria-label', 'Remove ' + label);
+      remove.title = 'Remove ' + label;
+      remove.onclick = () => { removeMask(m.id); $('add').focus({ preventScroll: true }); };
+      row.append(pick, remove); list.append(row);
+    }
+    list.scrollTop = scroll;
+    const current = $('select' + selected);
+    if (current) {
+      const item = current.getBoundingClientRect(), panel = list.getBoundingClientRect();
+      if (item.bottom > panel.bottom) list.scrollTop += item.bottom - panel.bottom;
+      if (item.top < panel.top) list.scrollTop -= panel.top - item.top;
+    }
+    if (previous) $(previous)?.focus({ preventScroll: true });
+  }
+  function render() {
+    frame.style.removeProperty('cursor');
+    const crop = mode === 'crop', sel = target(), current = !crop && sel ? sel.ink : ink;
+    const count = B.projected(edit.masks, edit.crop).length;
+    for (const name of tools) $(name).setAttribute('aria-pressed', String(mode === name));
+    frame.dataset.tool = mode;
+    for (const id of [...actionKeys, 'clear', 'fit', 'zoomIn', 'zoomOut', 'zoomActual', 'reveal', 'black', 'white']) {
+      if (id !== 'open') $(id).disabled = !source;
+    }
+    $('undo').disabled = !past.length; $('redo').disabled = !future.length;
+    $('add').disabled = !source || edit.masks.length >= B.MAX_MASKS;
+    $('reveal').disabled = !source || !edit.masks.length;
+    $('fileType').textContent = kind || 'No image';
+    $('size').textContent = source ? size(bounds) : '';
+    $('outSize').textContent = source ? size(edit.crop) + ' px' : '—';
+    $('count').textContent = String(edit.masks.length);
+    $('none').hidden = !!edit.masks.length || !source;
+    $('layers').hidden = !edit.masks.length;
+    $('warning').textContent = !source ? 'Open a screenshot to get started.' : count ?
+      'Check all sensitive areas before saving.' : 'No masks inside the output frame.';
+    $('hint').textContent = !source ? 'Start by opening an image.' : crop ?
+      'Drag a crop or adjust the corners. Choose Done to return.' :
+      mode === 'mask' ? 'Drag over anything you want to hide.' :
+      sel ? 'Drag to move. Pull a corner to resize.' : 'Select a mask or switch to Mask to draw.';
+    $('colorLabel').textContent = !crop && sel ? 'Selected mask' : 'New mask';
+    for (const name of ['black', 'white']) $(name).setAttribute('aria-pressed', String(current === name));
+    $('fields').hidden = !sel;
+    $('layers').classList.toggle('compact', !!sel);
+    if (sel) {
+      $('editing').textContent = crop ? 'Crop · px' : 'Position · px';
+      for (const k of coords) {
+        $(k).value = sel[k];
+        $(k).max = (k === 'x' ? bounds.w - 1 : k === 'y' ? bounds.h - 1 : k === 'w' ? bounds.w : bounds.h);
+      }
+    }
+    $('resetCrop').hidden = !source || B.same(bounds, edit.crop);
+    layers(); layout(); draw();
+  }
+  function setMode(to, id = null) {
+    if (!active() || drag) return;
+    stopReveal();
+    if (mode === 'crop' || to === 'crop') fitted = true;
+    mode = to; selected = id; render();
+  }
+  for (const name of tools) $(name).onclick = () => setMode(name === 'crop' && mode === 'crop' ? 'mask' : name);
+  $('done').onclick = () => setMode('mask');
+  $('resetCrop').onclick = () => change(() => { edit.crop = { ...bounds }; fitted = true; });
+  for (const name of ['black', 'white']) $(name).onclick = () => change(() => {
+    if (selected) target().ink = name;
+    else ink = name;
+  });
+  for (const k of coords) $(k).onchange = () => {
+    const input = $(k), r = target();
+    if (!r || drag || !active()) return;
+    const number = input.valueAsNumber;
+    if (!Number.isInteger(number)) { input.value = r[k]; note('Use whole pixels.'); return; }
+    const exact = B.clamp(number, Number(input.min), Number(input.max));
+    const next = { ...r, [k]: exact };
+    if (k === 'x') next.w = Math.min(next.w, bounds.w - next.x);
+    if (k === 'y') next.h = Math.min(next.h, bounds.h - next.y);
+    const adjusted = B.fit(next, bounds);
+    if (number !== exact || !B.same({ ...r, [k]: exact }, adjusted)) note('Adjusted to fit inside the source image.');
+    change(() => { Object.assign(r, adjusted); });
+  };
+  function removeMask(id) {
+    change(() => {
+      edit.masks = edit.masks.filter(m => m.id !== id);
+      if (id === selected) { selected = null; mode = 'mask'; }
+    });
+  }
+  $('add').onclick = () => {
+    if (edit.masks.length >= B.MAX_MASKS) return;
+    change(() => {
+      const v = edit.crop, w = Math.max(1, Math.round(v.w / 3)), h = Math.max(1, Math.round(v.h / 9));
+      const offset = edit.masks.length % 5;
+      const r = B.fit(B.box(w, h, v.x + (v.w - w) / 2, v.y + (v.h - h) / 2 + offset * h * .4), v);
+      selected = nextId++;
+      edit.masks.push({ ...r, id: selected, ink });
+      if (mode === 'crop') fitted = true;
+      mode = 'move';
+    });
+    $('layers').scrollTop = $('layers').scrollHeight;
+    const m = target(), v = view();
+    if (m) layout({ x: (m.x + m.w / 2 - v.x) / v.w, y: (m.y + m.h / 2 - v.y) / v.h });
+    viewport.focus({ preventScroll: true });
+  };
+
+  function point(e) {
+    const f = frame.getBoundingClientRect(), v = view();
+    return { x: v.x + (e.clientX - f.left) / f.width * v.w, y: v.y + (e.clientY - f.top) / f.height * v.h };
+  }
+  function hit(p) {
+    return edit.masks.slice().reverse().find(m => B.contains(m, p));
+  }
+  function corner(p, touch) {
+    const r = target();
+    if (!r) return;
+    const radius = (touch ? 22 : 12) / zoom;
+    const shown = B.intersect(r, view());
+    if (!shown) return;
+    const left = Math.abs(p.x - shown.x) < Math.abs(p.x - B.right(shown));
+    const top = Math.abs(p.y - shown.y) < Math.abs(p.y - B.bottom(shown));
+    const x = left ? shown.x : B.right(shown), y = top ? shown.y : B.bottom(shown);
+    if (Math.abs(p.x - x) <= radius && Math.abs(p.y - y) <= radius) {
+      return { x: left ? B.right(r) : r.x, y: top ? B.bottom(r) : r.y, diagonal: left === top };
+    }
+  }
+  function cancelDrag() {
+    if (!drag) return;
+    const op = drag; drag = null;
+    edit = op.before; selected = op.prevId;
+    mat.classList.remove('panning');
+    if (viewport.hasPointerCapture(op.pid)) viewport.releasePointerCapture(op.pid);
+    render();
+  }
+  viewport.onpointerdown = e => {
+    if (!active() || drag || showing || !e.isPrimary || e.button !== 0 || e.target === viewport) return;
+    const p = point(e), v = view(), grip = corner(p, e.pointerType === 'touch');
+    const mask = B.contains(v, p) && hit(p);
+    let action;
+    if (grip) action = 'resize';
+    else if (!B.contains(v, p)) action = 'pan';
+    else if (mode === 'crop') action = 'crop';
+    else if (mode === 'move') action = mask ? 'move' : 'pan';
+    else action = 'mask';
+    if (action === 'mask' && edit.masks.length >= B.MAX_MASKS) { note('Limit reached: 100 masks.'); return; }
+    e.preventDefault();
+    viewport.focus({ preventScroll: true });
+    viewport.setPointerCapture(e.pointerId);
+    drag = { action, pid: e.pointerId, p, cx: e.clientX, cy: e.clientY, grip, mask,
+      before: copy(edit), prevId: selected, sx: viewport.scrollLeft, sy: viewport.scrollTop };
+    if (action === 'move') { selected = mask.id; drag.origin = { ...mask }; draw(); }
+    if (action === 'pan') mat.classList.add('panning');
+  };
+  function motion(e) {
+    if (!source || showing) return;
+    if (!drag) {
+      if (e.pointerType !== 'mouse') return;
+      const p = point(e), grip = corner(p);
+      frame.style.cursor = grip ? (grip.diagonal ? 'nwse-resize' : 'nesw-resize') :
+        mode !== 'move' ? 'crosshair' : hit(p) ? 'move' : 'grab';
+      return;
+    }
+    const op = drag;
+    if (op.pid !== e.pointerId) return;
+    const dx = e.clientX - op.cx, dy = e.clientY - op.cy;
+    if (!op.moved && Math.max(Math.abs(dx), Math.abs(dy)) < 2) return;
+    op.moved = true;
+    if (op.action === 'pan') {
+      viewport.scrollLeft = op.sx - dx; viewport.scrollTop = op.sy - dy; return;
+    }
+    const p = point(e);
+    if (op.action === 'move') {
+      const r = op.origin;
+      const next = B.fit(B.box(r.w, r.h, r.x + p.x - op.p.x, r.y + p.y - op.p.y), bounds);
+      // Keep at least one pixel of a dragged mask inside the active crop.
+      next.x = B.clamp(next.x, edit.crop.x - r.w + 1, B.right(edit.crop) - 1);
+      next.y = B.clamp(next.y, edit.crop.y - r.h + 1, B.bottom(edit.crop) - 1);
+      Object.assign(target(), next);
+    } else {
+      const r = B.fromPoints(op.grip || op.p, p, op.action === 'resize' ? bounds : view());
+      if (!r) return;
+      if (op.action === 'crop') edit.crop = r;
+      else if (op.action === 'resize') Object.assign(target(), r);
+      else if (op.action === 'mask') {
+        if (!selected) { selected = nextId++; edit.masks.push({ ...r, ink, id: selected }); }
+        else Object.assign(target(), r);
+      }
+    }
+    draw();
+  }
+  viewport.onpointermove = motion;
+  viewport.onpointerup = e => {
+    if (!drag || drag.pid !== e.pointerId) return;
+    motion(e);
+    const op = drag; drag = null; mat.classList.remove('panning');
+    if (!op.moved && op.action === 'pan' && mode === 'move') selected = null;
+    if (op.action === 'mask') {
+      selected = null;
+      if (!op.moved && op.mask) { mode = 'move'; selected = op.mask.id; }
+      else if (!op.moved) note('Drag a rectangle, or choose Add for exact coordinates.');
+    }
+    checkpoint(op.before); render();
+    if (op.action === 'mask' && op.moved) $('layers').scrollTop = $('layers').scrollHeight;
+  };
+  viewport.onpointercancel = viewport.onlostpointercapture = e => {
+    if (drag?.pid === e.pointerId) cancelDrag();
+  };
+  function reveal(on) {
+    if (on && (!active() || !edit.masks.length || drag)) return;
+    showing = on;
+    $('revealed').hidden = !on;
+    $('reveal').classList.toggle('active', on);
+    draw();
+  }
+  function stopReveal() { holdKey = false; if (showing) reveal(false); }
+  $('reveal').onpointerdown = e => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    e.preventDefault(); $('reveal').setPointerCapture(e.pointerId); reveal(true);
+  };
+  $('reveal').onpointerup = $('reveal').onpointercancel = $('reveal').onlostpointercapture = stopReveal;
+  $('reveal').oncontextmenu = e => e.preventDefault();
+  $('reveal').onblur = stopReveal;
+  window.addEventListener('blur', () => { stopReveal(); cancelDrag(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { stopReveal(); cancelDrag(); } });
+  window.addEventListener('pagehide', stopReveal);
+  document.addEventListener('keyup', e => {
+    if (e.key.toLowerCase() === 'b' || (holdKey && [' ', 'Enter'].includes(e.key))) stopReveal();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.isComposing || modalOpen() || busy) return;
+    const key = e.key.toLowerCase();
+    if (e.target instanceof HTMLInputElement) {
+      if (key === 'escape' || key === 'enter') { e.preventDefault(); e.target.blur(); viewport.focus({ preventScroll: true }); }
+      return;
+    }
+    if (drag || showing) {
+      if (key === 'escape') { stopReveal(); cancelDrag(); }
+      return;
+    }
+    if (key === '?' && !e.metaKey && !e.ctrlKey) { $('help').click(); return; }
+    if (!active()) return;
+    if (e.ctrlKey || e.metaKey) {
+      if (key === 'z' || key === 'y') { e.preventDefault(); history(key === 'z' && !e.shiftKey); }
+      return;
+    }
+    if (e.target === $('reveal') && [' ', 'enter'].includes(key)) {
+      e.preventDefault(); holdKey = true; reveal(true); return;
+    }
+    const arrows = { arrowup: [0,-1], arrowdown: [0,1], arrowleft: [-1,0], arrowright: [1,0] };
+    if (Object.hasOwn(arrows, key) && target()) {
+      e.preventDefault();
+      const [dx, dy] = arrows[key], step = e.shiftKey ? 10 : 1, r = target();
+      change(() => {
+        if (e.altKey) {
+          r.w = B.clamp(r.w + dx * step, 1, bounds.w - r.x);
+          r.h = B.clamp(r.h + dy * step, 1, bounds.h - r.y);
+        } else Object.assign(r, B.fit(B.box(r.w, r.h, r.x + dx * step, r.y + dy * step), bounds));
+      });
+      return;
+    }
+    if (e.altKey) return;
+    if (key === 'b') { e.preventDefault(); reveal(true); }
+    else if (key === 'delete' && selected) { e.preventDefault(); removeMask(selected); }
+    else if (key === 'escape') setMode('mask');
+    else {
+      const shortcut = { m:'mask', v:'move', c:'crop', a:'add', '=':'zoomIn', '+':'zoomIn', '-':'zoomOut', '0':'fit', '1':'zoomActual' };
+      if (Object.hasOwn(shortcut, key) && !e.repeat) { e.preventDefault(); $(shortcut[key]).click(); }
+    }
+  });
+
+  function encode(canvas) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('The browser could not encode this image.')), 'image/png');
+    });
+  }
+  async function proof() {
+    const crop = edit.crop, masks = B.projected(edit.masks, crop);
+    const output = surface(crop.w, crop.h);
+    let decoded;
+    try {
+      const c = output.getContext('2d', { alpha: false, willReadFrequently: true });
+      if (!c) throw new Error('Not enough memory. Try a smaller image.');
+      paintCanvas(c, crop, masks);
+      const png = new Uint8Array(await (await encode(output)).arrayBuffer());
+      const blob = new Blob(B.cleanPNG(png, crop.w, crop.h), { type: 'image/png' });
+      // Reopen the exact bytes offered for download. Never trust just a CSS overlay.
+      decoded = await decode(blob);
+      if (decoded.width !== crop.w || decoded.height !== crop.h) throw new Error('Output dimensions changed.');
+      // Use an alpha-capable surface here: a forced-opaque decoder would hide failures.
+      release(output);
+      const strip = surface(crop.w, Math.min(128, crop.h));
+      let covered = 0;
+      try {
+        const read = strip.getContext('2d', { willReadFrequently: true });
+        read.globalCompositeOperation = 'copy';
+        for (let y = 0; y < crop.h; y += strip.height) {
+          const h = Math.min(strip.height, crop.h - y);
+          read.drawImage(decoded, 0, y, crop.w, h, 0, 0, crop.w, h);
+          covered += B.verifyRows(read.getImageData(0, 0, crop.w, h).data, crop.w, y, masks);
+        }
+      } finally { release(strip); }
+      return { blob, covered };
+    } finally { decoded?.close?.(); release(output); }
+  }
+  function clearProof() {
+    $('result').removeAttribute('src');
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  }
+  function actual(on) {
+    const preview = $('result').parentElement;
+    preview.classList.toggle('actual', on);
+    $('actual').textContent = on ? 'Fit preview' : 'Actual pixels';
+    preview.scrollLeft = preview.scrollTop = 0;
+  }
+  $('actual').onclick = () => actual(!$('result').parentElement.classList.contains('actual'));
+  $('review').addEventListener('close', clearProof);
+  $('export').onclick = async () => {
+    if (!active() || drag) return;
+    stopReveal(); setBusy(true); note('Checking the encoded PNG…');
+    try {
+      const { blob, covered } = await proof();
+      clearProof(); previewUrl = URL.createObjectURL(blob);
+      $('result').src = previewUrl;
+      await $('result').decode();
+      $('fileStats').textContent = size(edit.crop) + ' px · ' +
+        (blob.size >= 1048576 ? (blob.size / 1048576).toFixed(2) + ' MiB' : Math.ceil(blob.size / 1024) + ' KiB');
+      $('coverage').textContent = covered ? fmt(covered) + ' covered pixels checked' : 'No masks in frame';
+      $('coverage').previousElementSibling.style.display = covered ? '' : 'none';
+      $('manual').classList.toggle('caution', !covered);
+      $('manual').textContent = covered ?
+        'Inspect the image before sharing. Only the areas you marked were checked for coverage.' :
+        'No masks in this image. Anything visible in the crop will be included.';
+      actual(false); note(''); $('review').showModal();
+    } catch (error) {
+      clearProof();
+      note(error.constructor === Error ? error.message : 'The PNG could not be checked. No file was saved.');
+    } finally { setBusy(false); }
+  };
+  $('save').onclick = () => {
+    if (!previewUrl || !$('review').open) return;
+    const a = document.createElement('a');
+    a.href = previewUrl; a.download = 'blotframe.png';
+    document.body.append(a); a.click(); a.remove();
+  };
+  startSample();
+})();
+</script>
+</body>
+</html>
