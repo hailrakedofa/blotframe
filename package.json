@@ -1,0 +1,19 @@
+{
+  "name": "blotframe",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline screenshot redaction, with a pixel check on the PNG you save.",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check",
+    "test": "node --test tests/core.test.cjs",
+    "test:browser": "node tests/browser.cjs",
+    "docs:images": "node tests/browser.cjs --artwork"
+  },
+  "engines": { "node": ">=22.2" },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.62.1",
+    "pngjs": "7.0.0"
+  }
+}
