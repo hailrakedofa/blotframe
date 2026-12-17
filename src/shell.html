@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SCRIPT-HASH'; img-src blob: data:; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Redact screenshots offline with solid masks, a precise crop and a pixel-checked PNG export.">
+<title>Blotframe · Offline screenshot redaction</title>
+<style>/* CSS */</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 9V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v2M3 9v10a1 1 0 0 0 1 1h15l3-9H6l-3 8"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9a3 3 0 1 1 5.1 2.5c-1.8 1.4-2.3 1.2-2.3 2.6M12 17h.01"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="m4 3 16 8-7.1 1.8L10 20Z" fill="currentColor"/></symbol>
+  <symbol id="i-mask" viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="19" height="11" rx="2" fill="currentColor"/><path d="M3 3h4m10 18h4"/></symbol>
+  <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v16h16M2 6h16v16"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 5 3 10l6 5M3 10h12a5 5 0 1 1 0 10h-3"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 5 6 5-6 5m6-5H9a5 5 0 0 0 0 10h3"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12c5-9 15-9 20 0-5 9-15 9-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 24 24"><path d="M3 3h5M3 3v5m18-5h-5m5 0v5M3 21h5m-5 0v-5m18 5h-5m5 0v-5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15m-8 5v5m4-5v5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6m0-10h.01"/></symbol>
+</svg>
+<noscript>JavaScript must be enabled to edit images. Nothing is sent online.</noscript>
+<div class="page" id="page">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 15V4h11m14 0h11v11m0 10v11H27m-14 0H2V25" fill="none" stroke="currentColor" stroke-width="4"/><path d="M5 16 35 11v13L5 29Z" fill="#fa5425"/></svg>
+      <h1>Blotframe</h1>
+      <span class="tagline">Offline screenshot redaction</span>
+    </div>
+    <div class="row topActions">
+      <button id="help" class="quiet" aria-label="Help and shortcuts" title="Help and shortcuts (?)"><svg><use href="#i-help"/></svg><span>Help</span></button>
+      <button class="primary" id="open"><svg><use href="#i-open"/></svg>Open image</button>
+      <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+    </div>
+  </header>
+  <main>
+    <section class="workspace" aria-label="Editor">
+      <div class="bar">
+        <div class="row tools" role="group" aria-label="Editing tools">
+          <button id="mask" aria-pressed="true" title="Draw solid masks (M)"><svg><use href="#i-mask"/></svg>Mask</button>
+          <button id="move" aria-pressed="false" title="Select, move and resize masks (V)"><svg><use href="#i-move"/></svg>Move</button>
+          <button id="crop" aria-pressed="false" title="Set the crop (C)"><svg><use href="#i-crop"/></svg>Crop</button>
+        </div>
+        <span class="divider"></span>
+        <div class="row history">
+          <button id="undo" class="icon" disabled title="Undo (Ctrl Z)" aria-label="Undo"><svg><use href="#i-undo"/></svg></button>
+          <button id="redo" class="icon" disabled title="Redo (Ctrl Shift Z)" aria-label="Redo"><svg><use href="#i-redo"/></svg></button>
+        </div>
+        <button id="reveal" class="quiet" title="Show uncovered pixels while pressed (hold B)" aria-label="Hold to reveal uncovered pixels"><svg><use href="#i-eye"/></svg><span>Hold to reveal</span></button>
+      </div>
+      <div class="stage" id="stage">
+        <div id="viewport" tabindex="0" aria-label="Image workspace. Use Add mask or drag to cover. Scroll to pan when zoomed.">
+          <div id="mat"><div id="frame">
+            <canvas id="picture" aria-label="Sample ticket"></canvas>
+            <div id="overlay" hidden><i></i><i></i><i></i><i></i></div>
+          </div></div>
+        </div>
+        <div class="notice" id="revealed" hidden>Original pixels visible</div>
+        <div id="empty" hidden>
+          <h2>Drop a screenshot here</h2><p>Paste an image or open a PNG, JPEG or WebP.</p>
+          <button class="primary" id="choose">Open image</button><button class="quiet" id="try">Try the sample</button>
+        </div>
+      </div>
+      <div class="statusbar">
+        <div class="row fileInfo"><span id="fileType">Sample ticket</span><span class="size" id="size"></span></div>
+        <div class="row zoom">
+          <button class="icon" id="zoomOut" aria-label="Zoom out" title="Zoom out (-)"><svg><use href="#i-minus"/></svg></button>
+          <button id="zoomActual" title="Actual pixels (1)" aria-label="Zoom to actual pixels">100%</button>
+          <button class="icon" id="zoomIn" aria-label="Zoom in" title="Zoom in (+)"><svg><use href="#i-plus"/></svg></button>
+          <button id="fit" class="icon" title="Fit (0)" aria-label="Fit image"><svg><use href="#i-cross"/></svg></button>
+        </div>
+      </div>
+    </section>
+    <aside aria-label="Redaction settings">
+      <div class="sideTop">
+        <div class="heading row"><h2>Masks</h2><span id="count"></span><button class="add" id="add" aria-label="Add mask" title="Add mask at the center (A)"><svg><use href="#i-plus"/></svg>Add</button></div>
+        <p id="hint">Drag over anything you want to hide.</p>
+        <div class="row colors" role="group" aria-label="Mask color">
+          <span id="colorLabel">New mask</span>
+          <button id="black" title="Dark ink" aria-label="Dark ink" aria-pressed="true"><span><svg><use href="#i-check"/></svg></span></button>
+          <button id="white" title="White ink" aria-label="White ink" aria-pressed="false"><span><svg><use href="#i-check"/></svg></span></button>
+        </div>
+        <div id="layers" role="group" aria-label="Masks in drawing order"></div>
+        <p id="none" hidden>No masks yet. Add one or crop the image.</p>
+        <div id="fields" hidden>
+          <div class="row"><strong id="editing">Position</strong><button id="done" class="textbutton">Done</button></div>
+          <div class="grid">
+            <label>X<input id="x" type="number" inputmode="numeric" min="0" step="1" aria-label="Left pixel"></label>
+            <label>Y<input id="y" type="number" inputmode="numeric" min="0" step="1" aria-label="Top pixel"></label>
+            <label>W<input id="w" type="number" inputmode="numeric" min="1" step="1" aria-label="Width in pixels"></label>
+            <label>H<input id="h" type="number" inputmode="numeric" min="1" step="1" aria-label="Height in pixels"></label>
+          </div>
+        </div>
+        <button class="textbutton" id="resetCrop" hidden>Reset crop</button>
+      </div>
+      <div class="sideFoot">
+        <div class="row output"><strong>Output</strong><span class="size" id="outSize"></span></div>
+        <button class="primary wide" id="export"><svg><use href="#i-save"/></svg>Review PNG<svg><use href="#i-arrow"/></svg></button>
+        <p id="warning">Check all sensitive areas before saving.</p>
+      </div>
+    </aside>
+  </main>
+  <footer>
+    <span class="row privacy"><svg><use href="#i-lock"/></svg>On this device only</span>
+    <span id="hintOpen">Drop or paste an image <span class="middle">·</span> PNG, JPEG, WebP</span>
+    <button id="clear" class="quiet"><svg><use href="#i-trash"/></svg>Clear image</button>
+  </footer>
+</div>
+<div class="drop" id="drop" hidden>Drop one image to open</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<dialog id="review" aria-labelledby="reviewTitle">
+  <div class="dialogHeader row">
+    <h2 id="reviewTitle">Review your PNG</h2>
+    <button class="icon close" aria-label="Close review" autofocus><svg><use href="#i-close"/></svg></button>
+  </div>
+  <div class="row detail"><span id="fileStats"></span><button id="actual" class="textbutton">Actual pixels</button></div>
+  <div class="preview" tabindex="0" aria-label="Preview of the encoded PNG"><img id="result" alt="Encoded PNG preview"></div>
+  <div class="checks">
+    <div><svg><use href="#i-check"/></svg><span id="coverage"></span></div>
+    <div><svg><use href="#i-check"/></svg>All pixels opaque</div>
+    <div><svg><use href="#i-check"/></svg>No metadata chunks</div>
+  </div>
+  <p id="manual">Check the image yourself. Blotframe verifies the masks, not what you forgot to cover.</p>
+  <div class="row dialogFoot"><button class="quiet close">Back to editing</button><button id="save" class="primary"><svg><use href="#i-save"/></svg>Save PNG</button></div>
+</dialog>
+<dialog id="guide" aria-labelledby="guideTitle">
+  <div class="dialogHeader row"><h2 id="guideTitle">How to redact</h2><button class="icon close" aria-label="Close help" autofocus><svg><use href="#i-close"/></svg></button></div>
+  <ol>
+    <li><strong>Open, paste or drop one image.</strong> Use a still PNG, JPEG or WebP up to 24 MiB, 12 megapixels and 8,192 px on either side. Transparency becomes white.</li>
+    <li><strong>Drag a mask</strong> past the edges of private details. Or click Add and type pixel coordinates. Move selects and resizes masks. Later masks sit on top.</li>
+    <li><strong>Crop</strong> by dragging a new frame or moving its corner handles. Done returns to editing. Reset crop restores hidden areas, including any masks outside the crop.</li>
+    <li><strong>Review the PNG.</strong> Check small text, codes, reflections and context at actual size. Download only the new PNG, never the original or a capture of the editor.</li>
+  </ol>
+  <p>All editing is local. No automatic detection. The original stays available to this page until cleared or closed. Clear does not erase your file, clipboard or browser history.</p>
+  <h3>Shortcuts</h3>
+  <dl>
+    <dt>M / V / C</dt><dd>Mask / Move / Crop</dd>
+    <dt>A / Delete</dt><dd>Add / remove selected mask</dd>
+    <dt>Arrows</dt><dd>Move; Alt to resize, Shift for 10 px</dd>
+    <dt>+ / − / 0 / 1</dt><dd>Zoom / fit / actual pixels</dd>
+    <dt>Hold B</dt><dd>Reveal unmasked pixels</dd>
+    <dt>Ctrl / ⌘ Z</dt><dd>Undo; add Shift to redo</dd>
+    <dt>Esc / ?</dt><dd>Cancel drag or selection / help</dd>
+  </dl>
+  <p>Zoom in for fine edits. Pan using scrollbars, a trackpad or by dragging outside the image. On touch, use Move and drag an empty area to pan.</p>
+</dialog>
+<dialog id="discard" aria-labelledby="discardTitle">
+  <div class="dialogHeader"><h2 id="discardTitle">Replace this image?</h2></div>
+  <p>The current image, its masks and undo history will leave this editor. Your original file will not change.</p>
+  <div class="row dialogFoot"><button class="quiet close" autofocus>Cancel</button><button id="confirm" class="primary">Replace image</button></div>
+</dialog>
+<script>/* CODE */</script>
+</body>
+</html>
