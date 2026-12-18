@@ -14,6 +14,8 @@
   let past = [], future = [], mode = 'mask', ink = 'black', drag = null;
   let zoom = 1, fitZoom = 1, fitted = true, showing = false, holdKey = false;
   let toastTimer, previewUrl, busy = false;
+  let reviewMasks = [];
+  const reviewSelect = $('reviewMask'), preview = $('result').parentElement;
   const view = () => mode === 'crop' ? bounds : edit.crop;
   const target = () => mode === 'crop' ? edit.crop : edit.masks.find(m => m.id === selected);
   const title = m => m.label || 'Mask ' + String(m.id).padStart(2, '0');
@@ -554,27 +556,54 @@
           covered += B.verifyRows(read.getImageData(0, 0, crop.w, h).data, crop.w, y, masks);
         }
       } finally { release(strip); }
-      return { blob, covered };
+      return { blob, covered, masks };
     } finally { decoded?.close?.(); release(output); }
+  }
+  function prepareMaskReview(masks) {
+    reviewMasks = masks;
+    reviewSelect.length = 1;
+    reviewSelect.value = '';
+    for (const [i, m] of masks.entries()) reviewSelect.add(new Option(title(m), String(i)));
+    $('inspectMask').disabled = true;
+    $('reviewJump').hidden = !masks.length;
+    $('reviewFocus').textContent = '';
   }
   function clearProof() {
     $('result').removeAttribute('src');
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = null;
+    prepareMaskReview([]);
   }
   function actual(on) {
-    const preview = $('result').parentElement;
     preview.classList.toggle('actual', on);
     $('actual').textContent = on ? 'Fit preview' : 'Actual pixels';
-    preview.scrollLeft = preview.scrollTop = 0;
   }
-  $('actual').onclick = () => actual(!$('result').parentElement.classList.contains('actual'));
+  $('actual').onclick = () => {
+    $('reviewFocus').textContent = '';
+    actual(!preview.classList.contains('actual'));
+    preview.scrollLeft = preview.scrollTop = 0;
+  };
+  reviewSelect.onchange = () => {
+    $('inspectMask').disabled = reviewSelect.value === '';
+    $('reviewFocus').textContent = '';
+  };
+  $('inspectMask').onclick = () => {
+    const m = reviewMasks[reviewSelect.value];
+    if (!m) return;
+    actual(true);
+    const scrollHint = m.w > preview.clientWidth || m.h > preview.clientHeight
+      ? ' Scroll within the preview to see every edge.' : '';
+    $('reviewFocus').textContent = title(m) + ' · ' + size(m) + ' px in the saved frame.' + scrollHint;
+    // These are pixels in the decoded PNG, not editor or original-image coordinates.
+    preview.scrollLeft = Math.round(m.x + (m.w - preview.clientWidth) / 2);
+    preview.scrollTop = Math.round(m.y + (m.h - preview.clientHeight) / 2);
+  };
   $('review').addEventListener('close', clearProof);
   $('export').onclick = async () => {
     if (!active() || drag) return;
     stopReveal(); setBusy(true); note('Checking the encoded PNG…');
     try {
-      const { blob, covered } = await proof();
+      const { blob, covered, masks } = await proof();
       clearProof(); previewUrl = URL.createObjectURL(blob);
       $('result').src = previewUrl;
       await $('result').decode();
@@ -586,7 +615,11 @@
       $('manual').textContent = covered ?
         'Inspect the image before sharing. Only the areas you marked were checked for coverage.' :
         'No masks in this image. Anything visible in the crop will be included.';
-      actual(false); note(''); $('review').showModal();
+      prepareMaskReview(masks);
+      actual(false);
+      preview.scrollLeft = preview.scrollTop = 0;
+      note('');
+      $('review').showModal();
     } catch (error) {
       clearProof();
       note(error.constructor === Error ? error.message : 'The PNG could not be checked. No file was saved.');

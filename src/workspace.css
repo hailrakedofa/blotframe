@@ -127,9 +127,16 @@ dl{display:grid;grid-template-columns:auto auto;gap:7px 13px;font-size:14px;marg
 dt{color:#33362e}
 #review{max-width:min(940px,95vw);width:100%}
 .detail{margin:6px 0 10px;gap:8px}
+#reviewJump{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;max-width:465px;margin-bottom:8px;font-size:13px}
+#reviewJump label{font-weight:620}
+#reviewMask,#inspectMask{min-width:0;height:37px;border:1px solid #aeb3a7;border-radius:8px}
+#reviewMask{background:#fff;color:var(--ink);font:inherit;padding:0 8px}
+#reviewMask:focus-visible{outline:3px solid #305cc5;outline-offset:2px}
+#reviewFocus{margin:0 0 8px;font-size:13px}
+#reviewFocus:empty{height:0;margin:0}
 .preview{display:grid;grid-template-columns:minmax(0,1fr);overflow:auto;place-items:center;height:clamp(170px,49svh,700px);border-radius:8px;border:1px solid var(--line);overscroll-behavior:contain}
 #result{display:block;max-width:100%;max-height:clamp(168px,calc(49svh - 2px),698px);box-shadow:0 2px 12px #161a1026}
-.preview.actual{display:block}
+.preview.actual{display:block;place-items:normal}
 .preview.actual #result{max-width:none;max-height:none}
 .checks{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:16px}
 .checks div{font-weight:570;display:flex;align-items:center;gap:6px;font-size:14px}
@@ -155,4 +162,5 @@ footer{font-size:12px;padding:8px 1px 20px;gap:2px}footer button{font-size:12px;
 dialog{padding:17px}dialog h2{font-size:20px}.detail{font-size:12px;flex-wrap:wrap;gap:3px}.preview{height:36svh}#result{max-height:calc(36svh - 2px)}.checks{gap:5px 14px}.checks div,#manual{font-size:13px}.dialogFoot button{padding:0 11px;font-size:13px}.preview.actual #result{max-height:none}
 }
 @media(max-width:385px){.page{padding:0 7px}.tools button{padding:0 6px}.tools svg{display:none}.bar{gap:1px}.topActions .primary svg{display:none}#help{width:30px}.sideFoot,.sideTop{padding:12px}.wide{padding:0 10px}.wide svg:last-child{display:none}.statusbar{gap:2px}.fileInfo .size{font-size:11px}.dialogFoot button{padding:0 8px}.bar .tools{gap:0}.history button{width:30px}#fit{margin-left:3px}}
+@media(max-width:440px){#reviewJump{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}#reviewJump label{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
