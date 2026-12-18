@@ -11,7 +11,9 @@
 1. Open [Blotframe.html](./Blotframe.html) on GitHub. Click **Download raw file** (the down arrow above the code). The code view itself is not the editor.
 2. Open the downloaded HTML in a current desktop browser. You can disconnect first. Try the ticket or select **Open image**. You can also paste or drop one image.
 3. Drag a **Mask** beyond the edges of each sensitive area. **Move** selects and resizes masks. **Crop** removes everything outside the frame from the output.
-4. Choose **Review PNG → Actual pixels**. Look for missed details. Select **Save PNG** and share only the new `blotframe.png`, not your original or a screenshot of this editor.
+4. Choose **Review PNG**. Use **Jump to mask → Show at 100%** to see a mask and its surroundings in the decoded output. Scan the rest of the image for missed details. Select **Save PNG** and share only the new `blotframe.png`, not your original or a screenshot of this editor.
+
+In the sample, jump to **Ticket code** to inspect the bottom-right mask without scrolling there from the top. With a crop, the list includes only masks that intersect the output and uses their position in the saved image.
 
 For a bug report, for example, crop to the error panel, cover the account name and the request ID, and leave the error message readable. No automatic detection: **you decide what needs hiding**.
 

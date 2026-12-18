@@ -125,6 +125,12 @@
     <button class="icon close" aria-label="Close review" autofocus><svg><use href="#i-close"/></svg></button>
   </div>
   <div class="row detail"><span id="fileStats"></span><button id="actual" class="textbutton">Actual pixels</button></div>
+  <div id="reviewJump" hidden>
+    <label for="reviewMask">Jump to mask</label>
+    <select id="reviewMask"><option value="">Choose a mask</option></select>
+    <button id="inspectMask" class="quiet" type="button" disabled>Show at 100%</button>
+  </div>
+  <p id="reviewFocus" role="status"></p>
   <div class="preview" tabindex="0" aria-label="Preview of the encoded PNG"><img id="result" alt="Encoded PNG preview"></div>
   <div class="checks">
     <div><svg><use href="#i-check"/></svg><span id="coverage"></span></div>
@@ -140,7 +146,7 @@
     <li><strong>Open, paste or drop one image.</strong> Use a still PNG, JPEG or WebP up to 24 MiB, 12 megapixels and 8,192 px on either side. Transparency becomes white.</li>
     <li><strong>Drag a mask</strong> past the edges of private details. Or click Add and type pixel coordinates. Move selects and resizes masks. Later masks sit on top.</li>
     <li><strong>Crop</strong> by dragging a new frame or moving its corner handles. Done returns to editing. Reset crop restores hidden areas, including any masks outside the crop.</li>
-    <li><strong>Review the PNG.</strong> Check small text, codes, reflections and context at actual size. Download only the new PNG, never the original or a capture of the editor.</li>
+    <li><strong>Review the PNG.</strong> Jump to each mask at actual size, then check the rest of the image for uncovered details. Download only the new PNG, never the original or a capture of the editor.</li>
   </ol>
   <p>All editing is local. No automatic detection. The original stays available to this page until cleared or closed. Clear does not erase your file, clipboard or browser history.</p>
   <h3>Shortcuts</h3>

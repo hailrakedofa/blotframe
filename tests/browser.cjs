@@ -97,13 +97,16 @@ async function main() {
       await click('export'); await wait('review'); await stable();
       ok(await page.locator('#result').evaluate(e=>e.complete && e.naturalWidth>0),'Review decodes');
     };
-    const save = async () => {
+    const downloadPng = async () => {
       const pending = page.waitForEvent('download'); await click('save');
       const download = await pending;
       eq(download.suggestedFilename(),'blotframe.png');
       const bytes = await fs.readFile(await download.path());
       downloads++;
-      const png = decodeOutput(bytes);
+      return bytes;
+    };
+    const save = async () => {
+      const png = decodeOutput(await downloadPng());
       await click('review .icon.close'); await stable();
       return png;
     };
@@ -130,6 +133,30 @@ async function main() {
     };
     const coordinates = () => page.evaluate(()=>Object.fromEntries(['x','y','w','h'].map(k=>[k,Number(document.getElementById(k).value)])));
     const previewFits = () => page.locator('.preview').evaluate(e=>e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1);
+    const maskOptions = () => page.locator('#reviewMask option').allTextContents();
+    const chooseMask = label => page.getByLabel('Jump to mask', {exact:true}).selectOption({label});
+    const checkJump = async ([x,y,w,h], label) => {
+      const p = await page.locator('.preview').evaluate(el => {
+        const img=el.firstElementChild, frame=el.getBoundingClientRect(), shown=img.getBoundingClientRect();
+        return {
+          x:el.scrollLeft, y:el.scrollTop, width:el.clientWidth, height:el.clientHeight,
+          scrollWidth:el.scrollWidth, scrollHeight:el.scrollHeight,
+          imageWidth:img.naturalWidth, imageHeight:img.naturalHeight,
+          actualWidth:shown.width, actualHeight:shown.height,
+          imageX:shown.x-frame.x-el.clientLeft, imageY:shown.y-frame.y-el.clientTop
+        };
+      });
+      eq([p.actualWidth,p.actualHeight],[p.imageWidth,p.imageHeight],label+' uses decoded native-size pixels');
+      const expected = (at, size, view, total) => Math.max(0, Math.min(total-view, Math.round(at+size/2-view/2)));
+      ok(Math.abs(p.x-expected(x,w,p.width,p.scrollWidth)) <= 1 &&
+         Math.abs(p.y-expected(y,h,p.height,p.scrollHeight)) <= 1, label+' centers or clamps to the saved frame');
+      ok(Math.abs(p.imageX+p.x) <= 1 && Math.abs(p.imageY+p.y) <= 1, label+' image origin is reachable');
+      const shownX=p.imageX+x+w/2, shownY=p.imageY+y+h/2;
+      ok(shownX >= 0 && shownX <= p.width && shownY >= 0 && shownY <= p.height, label+' midpoint is visible');
+      const scrollHint = w > p.width || h > p.height ? ' Scroll within the preview to see every edge.' : '';
+      eq(await txt('reviewFocus'),label+' · '+w+' × '+h+' px in the saved frame.'+scrollHint);
+      eq(await txt('actual'),'Fit preview');
+    };
 
     await home();
     eq(await page.title(),'Blotframe · Offline screenshot redaction');
@@ -151,7 +178,25 @@ async function main() {
     await review(); await scan('review'); ok(await previewFits());
     eq(await txt('coverage'),'106,032 covered pixels checked');
     await click('actual'); ok(!await previewFits()); await click('actual'); ok(await previewFits());
-    const demo = await save();
+    eq(await maskOptions(),['Choose a mask','Guest name','Email address','Ticket code']);
+    ok(await page.isDisabled('#inspectMask'));
+    const beforeJump = await downloadPng();
+    if (process.env.BLOTFRAME_BASELINE_PNG) {
+      ok(beforeJump.equals(await fs.readFile(process.env.BLOTFRAME_BASELINE_PNG)), 'Unchanged PNG bytes compared to main');
+    }
+    await chooseMask('Ticket code');
+    ok(await previewFits(),'Changing the selection does not yank the preview');
+    await focus('inspectMask'); await press('Enter');
+    await checkJump([953,711,432,143],'Ticket code');
+    eq(await page.evaluate(()=>document.activeElement.id),'inspectMask','Keyboard keeps the activated control focused');
+    await page.locator('.preview').evaluate(e=>{e.scrollTop=0;e.scrollLeft=0;});
+    await click('inspectMask'); await checkJump([953,711,432,143],'Ticket code');
+    await chooseMask('Guest name'); await click('inspectMask'); await checkJump([953,230,273,64],'Guest name');
+    await click('actual'); ok(await previewFits()); eq(await txt('reviewFocus'),'');
+    const afterJump = await downloadPng();
+    ok(beforeJump.equals(afterJump),'Mask navigation cannot change the verified download');
+    const demo = decodeOutput(afterJump);
+    await press('Escape'); await stable();
     eq([demo.width,demo.height],[1440,900]);
     for(const [x,y,w,h] of [[953,230,273,64],[953,381,432,62],[953,711,432,143]]){
       for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){
@@ -195,6 +240,7 @@ async function main() {
     eq(await txt('size'),'352 × 180'); ok(!(await page.locator('body').innerText()).includes(needle),'Source name omitted');
     ok(await page.isDisabled('#undo'),'History cannot recover the last image');
     await review(); eq(await txt('coverage'),'No masks in frame');
+    ok(!await visible('reviewJump'),'No empty mask picker on an unmasked image');
     inclusiveAudit(await save(),source.png,{x:0,y:0,w:352,h:180},[]);
     const masks=[{x:39,y:8,w:125,h:105},{x:96,y:25,w:117,h:70,white:true},{x:317,y:90,w:20,h:50}];
     for (const m of masks) {
@@ -207,9 +253,15 @@ async function main() {
     ok((await txt('select3')).includes('Outside crop'));
     await review();
     const reports = await txt('coverage');
+    eq(await maskOptions(),['Choose a mask','Mask 01','Mask 02'],'Skip masks entirely outside the crop');
+    eq(await page.inputValue('#reviewMask'),'','A new review has no stale selection');
+    await chooseMask('Mask 01'); await click('inspectMask');
+    await checkJump([0,5,102,105],'Mask 01');
     const n = inclusiveAudit(await save(),source.png,crop,masks);
     eq(reports,n.toLocaleString('en-US')+' covered pixels checked','Overlapping fills counted once');
     await click('resetCrop'); await review();
+    eq(await maskOptions(),['Choose a mask','Mask 01','Mask 02','Mask 03'],'Reset crop restores navigation to all masks');
+    ok(await page.isDisabled('#inspectMask'),'Opening a new review clears the previous mask');
     inclusiveAudit(await save(),source.png,{x:0,y:0,w:352,h:180},masks);
     await page.setInputFiles('#file',source.file); await wait('discard'); await press('Escape'); await expectCount(3);
     await page.setInputFiles('#file',{name:'unsafe.png',mimeType:'image/png',buffer:Buffer.from('<svg><image href="https://example.invalid/test"/></svg>')});
@@ -267,6 +319,10 @@ async function main() {
       await click('crop'); await inspect('crop');
       await click('done'); await review(); await inspect('review'); ok(await previewFits(),'Preview fits at '+width);
       if ([320,390,768,1024].includes(width)) { await scan(width+' review'); }
+      await chooseMask('Ticket code'); await click('inspectMask');
+      await checkJump([953,711,432,143],'Ticket code');
+      await inspect('review jump');
+      if ([320,768].includes(width)) { await scan(width+' review jump'); }
       await press('Escape');
       if ([320,390,768,1024].includes(width)) { await scan(width+' editor'); }
     }
@@ -280,7 +336,18 @@ async function main() {
     await touch('touchStart',.1,.4); await touch('touchMove',.3,.68); await touch('touchCancel');
     await expectCount(4); await page.locator('#undo').tap(); await expectCount(3);
     await page.locator('#redo').tap(); await expectCount(4);
-    await review(); await save();
+    await review(); await chooseMask('Ticket code');
+    await page.locator('#inspectMask').tap(); await checkJump([953,711,432,143],'Ticket code');
+    await save();
+    await page.setViewportSize({width:320,height:520}); await home();
+    await click('crop'); await rect({x:820,y:350,w:550,h:480}); await click('done');
+    await review();
+    eq(await maskOptions(),['Choose a mask','Email address','Ticket code']);
+    await chooseMask('Ticket code'); await click('inspectMask');
+    await checkJump([133,361,417,119],'Ticket code');
+    ok(await page.locator('#save').isEnabled(),'Saving remains available in a short mobile dialog');
+    const mobileCrop = await save();
+    eq([mobileCrop.width,mobileCrop.height],[550,480]);
     eq(await page.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0]);
     eq(requests,[],'Application requested a network resource');
     eq(errors,[],'Browser errors');
